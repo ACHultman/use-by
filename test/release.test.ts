@@ -75,6 +75,12 @@ describe("release metadata", () => {
     expect(new Set(specs.map((match) => match[1]))).toEqual(new Set([`#v${pkg.version}`]));
   });
 
+  it("pins the Action to this version's tag wherever a workflow example names it", () => {
+    const uses = [...read("README.md").matchAll(new RegExp(`uses: ${slug}@(\\S+)`, "g")), ...read(".github/workflows/action-by-ref.yml").matchAll(new RegExp(`uses: ${slug}@(\\S+)`, "g"))];
+    expect(uses.length).toBe(2);
+    expect(new Set(uses.map((match) => match[1]))).toEqual(new Set([`v${pkg.version}`]));
+  });
+
   it("says in the README what the code says", () => {
     const readme = read("README.md");
     const words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen"];

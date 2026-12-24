@@ -182,8 +182,17 @@ describe("the cli", () => {
     expect(await cli("due")).toBe(0);
     expect(await cli("remove", "manual:lease")).toBe(0);
     expect(out).toBe("Stopped tracking Lease (manual:lease).\n");
-    expect(await cli("remove", "manual:lease")).toBe(1);
+    expect(await cli("remove", "manual:lease")).toBe(2);
     expect(err).toMatch(/There is no item manual:lease/);
+  });
+
+  it("never exits 1 for a store it cannot read, because 1 means something is due", async () => {
+    mkdirSync(join(dir, "data"), { recursive: true });
+    writeFileSync(join(dir, "data", "items.json"), "not json");
+    for (const command of ["due", "check", "list"]) {
+      expect(await cli(command)).toBe(2);
+      expect(err).toMatch(/is not one this version wrote\. Move it aside to start again\./);
+    }
   });
 
   it("refuses a secret on the command line", async () => {

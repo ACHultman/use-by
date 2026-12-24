@@ -1,0 +1,32 @@
+name: Action by reference
+
+# Run by hand after a release. Uses the Action the way the README tells other
+# repositories to: by tag, from a clean checkout, with this repository's config.
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        description: The label for the issue. Not the one the Expiry workflow owns.
+        default: use-by-by-ref
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  by-tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: run
+        uses: ACHultman/use-by@v0.1.0
+        with:
+          config: use-by.json
+          label: ${{ inputs.label }}
+      - run: |
+          echo "due=${{ steps.run.outputs.due }} unverified=${{ steps.run.outputs.unverified }} action=${{ steps.run.outputs.action }}"
+          test "${{ steps.run.outputs.unverified }}" = 0

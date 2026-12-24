@@ -46,7 +46,7 @@ Options:
 Exit codes (check, due):
   0  nothing is due
   1  something is expired, broken or due
-  2  the command was wrong
+  2  the command was wrong, or could not be carried out
   3  nothing is known to be due, but something could not be verified
 
 Environment:
@@ -128,8 +128,9 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return 2;
     }
     if (error instanceof UserError) {
+      // Never 1: that means "something is due", and a cron job acts on it.
       io.err(`${SERVER_NAME}: ${error.message}\n`);
-      return error instanceof StoreError ? 1 : 2;
+      return 2;
     }
     throw error;
   }
