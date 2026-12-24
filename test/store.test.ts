@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { UserError, type Item } from "../src/model.js";
+import { UserError } from "../src/model.js";
 import { FileStore, MAX_ITEMS, MemoryStore, StoreError, addItem, defaultDataDir, recordCheck, removeItem, updateItem, type NewItem } from "../src/store.js";
 import { scratch } from "./helpers.js";
 
@@ -201,7 +201,7 @@ describe("the file on disk", () => {
         writeFileSync(store.file, JSON.stringify({ version: 1, items: [...items, { ...items[0], id: "manual:theirs" }] }));
         unlinkSync(`${store.file}.lock`);
       }
-      return { items: [...items, { ...(items[0] as Item), id: "manual:mine" }], result: null };
+      return { items: [...items, ...items.slice(0, 1).map((first) => ({ ...first, id: "manual:mine" }))], result: null };
     });
     expect(tries).toBe(2);
     expect((await store.list()).map((i) => i.id)).toEqual(["manual:before", "manual:theirs", "manual:mine"]);
