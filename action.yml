@@ -1,0 +1,58 @@
+name: use-by
+description: Checks the expiring things listed in a config file and keeps one issue open while anything is due.
+author: Adam Hultman
+branding:
+  icon: clock
+  color: yellow
+
+inputs:
+  config:
+    description: Path to the config file, relative to the repository root.
+    default: use-by.json
+  days:
+    description: Ask about the next N days. Empty means each item's own lead time.
+    default: ""
+  label:
+    description: The label that marks the issue this action owns. Created if it does not exist.
+    default: use-by
+  fail-when-due:
+    description: Also fail the job when something is due. Off by default, because the issue is the signal.
+    default: "false"
+  github-token:
+    description: A token with issues write on this repository. The workflow's own token is enough.
+    default: ${{ github.token }}
+
+outputs:
+  due:
+    description: How many items are expired, broken or inside their warning window.
+    value: ${{ steps.run.outputs.due }}
+  unverified:
+    description: How many items could not be verified.
+    value: ${{ steps.run.outputs.unverified }}
+  issue:
+    description: The number of the issue that was opened, updated or closed. Empty if there is none.
+    value: ${{ steps.run.outputs.issue }}
+  action:
+    description: What happened to the issue. One of opened, updated, unchanged, closed, none.
+    value: ${{ steps.run.outputs.action }}
+
+runs:
+  using: composite
+  steps:
+    - name: Build use-by
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      # The repository ships source, not a build. npm ci runs the prepare script, which compiles it.
+      run: |
+        node --version
+        npm ci --no-audit --no-fund --loglevel=error
+    - name: Check, and keep the issue true
+      id: run
+      shell: bash
+      env:
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_DAYS: ${{ inputs.days }}
+        INPUT_LABEL: ${{ inputs.label }}
+        INPUT_FAIL_WHEN_DUE: ${{ inputs.fail-when-due }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: node "$GITHUB_ACTION_PATH/dist/action.js"

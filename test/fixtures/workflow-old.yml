@@ -1,0 +1,25 @@
+# A workflow nobody has touched since 2023. Not a real one: every line is here to be found.
+name: CI
+on: [push]
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, macos-13]
+    steps:
+      # - uses: actions/checkout@v2   (a comment, not a use)
+      - uses: actions/checkout@v3
+      - uses: actions/setup-node@v4.0.2
+        with:
+          node-version: 20
+      - uses: "actions/cache@v2"
+      - uses: actions/upload-artifact@a8a3f3ad30e3422c9c7b888a15615d19a852ae32 # v3.1.3
+      - uses: actions/setup-python@0a5c61591373683505ea898e09a3ea4f39ef2b9c
+      - uses: someone/third-party@v1
+      - uses: ./.github/actions/local
+      - run: echo "uses: actions/checkout@v2 in a string is still a line that starts with run"
+  legacy:
+    runs-on: windows-2019
+    steps:
+      - uses: actions/github-script@v7

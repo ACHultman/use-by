@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>use-by</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>use-by</h1>
+    <p class="sub">What expires, soonest first. <span id="as-of"></span></p>
+  </div>
+  <button type="button" id="check" class="primary">Check now</button>
+</header>
+
+<main>
+  <p id="status" role="status" aria-live="polite"></p>
+
+  <section aria-labelledby="h-counts">
+    <h2 id="h-counts" class="visually-hidden">Summary</h2>
+    <ul id="counts" class="counts"></ul>
+  </section>
+
+  <section aria-labelledby="h-attention">
+    <h2 id="h-attention">Needs attention</h2>
+    <div id="attention"></div>
+  </section>
+
+  <section aria-labelledby="h-timeline">
+    <h2 id="h-timeline">Next 12 months</h2>
+    <div id="timeline" class="timeline"></div>
+    <p id="timeline-note" class="note"></p>
+  </section>
+
+  <section aria-labelledby="h-all">
+    <h2 id="h-all">Everything tracked</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Table of everything tracked, scrolls sideways">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">State</th>
+            <th scope="col">What</th>
+            <th scope="col">Expires</th>
+            <th scope="col">Last verified</th>
+            <th scope="col">If it lapses</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-add">
+    <h2 id="h-add">Track something</h2>
+    <p class="note">This keeps the fact that something expires. Never the key, the card number or the document itself.</p>
+    <form id="add" autocomplete="off">
+      <label>Kind
+        <select name="kind" id="kind">
+          <option value="manual">manual: a date only you know</option>
+          <option value="domain">domain: registration</option>
+          <option value="tls">tls: a host's certificate</option>
+          <option value="eol">eol: a runtime release</option>
+          <option value="npm">npm: package deprecation</option>
+          <option value="actions">actions: a repository's workflows</option>
+        </select>
+      </label>
+      <label><span id="target-label">Name</span>
+        <input name="target" id="target" required maxlength="300" placeholder="Passport">
+      </label>
+      <label id="expires-field">Expires
+        <input name="expires" id="expires" type="date" required>
+      </label>
+      <label>Warn this many days before
+        <input name="lead_days" id="lead" type="number" min="0" max="3650" step="1" placeholder="30">
+      </label>
+      <label class="wide">If it lapses
+        <input name="if_lapsed" id="lapsed" maxlength="300" placeholder="What stops working">
+      </label>
+      <button type="submit" class="primary">Track it</button>
+    </form>
+  </section>
+</main>
+
+<footer>
+  <p>Local only. This page talks to 127.0.0.1 and nothing else. Dates are whole days in UTC.</p>
+</footer>
+<script src="/app.js"></script>
+</body>
+</html>

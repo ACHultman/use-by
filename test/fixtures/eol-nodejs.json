@@ -1,0 +1,243 @@
+{
+ "schema_version": "1.2.1",
+ "generated_at": "2026-12-24T00:08:06+00:00",
+ "last_modified": "2026-12-20T00:23:56+00:00",
+ "result": {
+  "name": "nodejs",
+  "aliases": [
+   "node"
+  ],
+  "label": "Node.js",
+  "category": "framework",
+  "tags": [
+   "framework",
+   "herodevs",
+   "javascript-runtime",
+   "linux-foundation"
+  ],
+  "versionCommand": "node --version",
+  "identifiers": [
+   {
+    "type": "purl",
+    "id": "pkg:generic/node"
+   },
+   {
+    "type": "purl",
+    "id": "pkg:docker/circleci/node"
+   },
+   {
+    "type": "purl",
+    "id": "pkg:docker/library/node"
+   },
+   {
+    "type": "purl",
+    "id": "pkg:docker/cimg/node"
+   },
+   {
+    "type": "purl",
+    "id": "pkg:docker/bitnami/node"
+   },
+   {
+    "type": "purl",
+    "id": "pkg:rpm/redhat/nodejs"
+   },
+   {
+    "type": "purl",
+    "id": "pkg:rpm/redhat/nodejs24"
+   },
+   {
+    "type": "purl",
+    "id": "pkg:github/nodejs/node"
+   },
+   {
+    "type": "cpe",
+    "id": "cpe:2.3:a:nodejs:node.js"
+   },
+   {
+    "type": "repology",
+    "id": "nodejs"
+   }
+  ],
+  "labels": {
+   "eoas": "Active Support",
+   "discontinued": null,
+   "eol": "Security Support",
+   "eoes": "Commercial Support"
+  },
+  "links": {
+   "icon": "https://cdn.jsdelivr.net/npm/simple-icons/icons/nodedotjs.svg",
+   "html": "https://endoflife.date/nodejs",
+   "releasePolicy": "https://nodejs.org/en/about/previous-releases"
+  },
+  "releases": [
+   {
+    "name": "26",
+    "codename": null,
+    "label": "26 (LTS)",
+    "releaseDate": "2026-05-05",
+    "isLts": true,
+    "ltsFrom": "2026-10-28",
+    "isEoas": false,
+    "eoasFrom": "2027-10-27",
+    "isEol": false,
+    "eolFrom": "2029-04-30",
+    "isEoes": null,
+    "eoesFrom": null,
+    "isMaintained": true,
+    "latest": {
+     "name": "26.15.1",
+     "date": "2026-12-17",
+     "link": "https://github.com/nodejs/node/blob/main/doc/changelogs/CHANGELOG_V26.md#26.15.1"
+    },
+    "custom": null
+   },
+   {
+    "name": "25",
+    "codename": null,
+    "label": "25",
+    "releaseDate": "2025-10-15",
+    "isLts": false,
+    "ltsFrom": null,
+    "isEoas": true,
+    "eoasFrom": "2026-04-01",
+    "isEol": true,
+    "eolFrom": "2026-06-01",
+    "isEoes": null,
+    "eoesFrom": null,
+    "isMaintained": false,
+    "latest": {
+     "name": "25.9.0",
+     "date": "2026-04-01",
+     "link": "https://github.com/nodejs/node/blob/main/doc/changelogs/CHANGELOG_V25.md#25.9.0"
+    },
+    "custom": null
+   },
+   {
+    "name": "24",
+    "codename": null,
+    "label": "24 (LTS)",
+    "releaseDate": "2025-05-06",
+    "isLts": true,
+    "ltsFrom": "2025-10-28",
+    "isEoas": true,
+    "eoasFrom": "2026-10-20",
+    "isEol": false,
+    "eolFrom": "2028-04-30",
+    "isEoes": null,
+    "eoesFrom": null,
+    "isMaintained": true,
+    "latest": {
+     "name": "24.24.0",
+     "date": "2026-12-09",
+     "link": "https://github.com/nodejs/node/blob/main/doc/changelogs/CHANGELOG_V24.md#24.24.0"
+    },
+    "custom": null
+   },
+   {
+    "name": "23",
+    "codename": null,
+    "label": "23",
+    "releaseDate": "2024-10-16",
+    "isLts": false,
+    "ltsFrom": null,
+    "isEoas": true,
+    "eoasFrom": "2025-04-01",
+    "isEol": true,
+    "eolFrom": "2025-06-01",
+    "isEoes": null,
+    "eoesFrom": null,
+    "isMaintained": false,
+    "latest": {
+     "name": "23.11.1",
+     "date": "2025-05-14",
+     "link": "https://github.com/nodejs/node/blob/main/doc/changelogs/CHANGELOG_V23.md#23.11.1"
+    },
+    "custom": null
+   },
+   {
+    "name": "22",
+    "codename": null,
+    "label": "22 (LTS)",
+    "releaseDate": "2024-04-24",
+    "isLts": true,
+    "ltsFrom": "2024-10-29",
+    "isEoas": true,
+    "eoasFrom": "2025-10-21",
+    "isEol": false,
+    "eolFrom": "2027-04-30",
+    "isEoes": false,
+    "eoesFrom": null,
+    "isMaintained": true,
+    "latest": {
+     "name": "22.24.0",
+     "date": "2026-12-09",
+     "link": "https://github.com/nodejs/node/blob/main/doc/changelogs/CHANGELOG_V22.md#22.24.0"
+    },
+    "custom": null
+   },
+   {
+    "name": "21",
+    "codename": null,
+    "label": "21",
+    "releaseDate": "2023-10-17",
+    "isLts": false,
+    "ltsFrom": null,
+    "isEoas": true,
+    "eoasFrom": "2024-04-01",
+    "isEol": true,
+    "eolFrom": "2024-06-01",
+    "isEoes": null,
+    "eoesFrom": null,
+    "isMaintained": false,
+    "latest": {
+     "name": "21.7.3",
+     "date": "2024-04-10",
+     "link": "https://github.com/nodejs/node/blob/main/doc/changelogs/CHANGELOG_V21.md#21.7.3"
+    },
+    "custom": null
+   },
+   {
+    "name": "20",
+    "codename": null,
+    "label": "20 (LTS)",
+    "releaseDate": "2023-04-18",
+    "isLts": true,
+    "ltsFrom": "2023-10-24",
+    "isEoas": true,
+    "eoasFrom": "2024-10-22",
+    "isEol": true,
+    "eolFrom": "2026-04-30",
+    "isEoes": false,
+    "eoesFrom": null,
+    "isMaintained": true,
+    "latest": {
+     "name": "20.20.2",
+     "date": "2026-03-24",
+     "link": "https://github.com/nodejs/node/blob/main/doc/changelogs/CHANGELOG_V20.md#20.20.2"
+    },
+    "custom": null
+   },
+   {
+    "name": "19",
+    "codename": null,
+    "label": "19",
+    "releaseDate": "2022-10-18",
+    "isLts": false,
+    "ltsFrom": null,
+    "isEoas": true,
+    "eoasFrom": "2023-04-01",
+    "isEol": true,
+    "eolFrom": "2023-06-01",
+    "isEoes": null,
+    "eoesFrom": null,
+    "isMaintained": false,
+    "latest": {
+     "name": "19.9.0",
+     "date": "2023-04-10",
+     "link": "https://github.com/nodejs/node/blob/main/doc/changelogs/CHANGELOG_V19.md#19.9.0"
+    },
+    "custom": null
+   }
+  ]
+ }
+}

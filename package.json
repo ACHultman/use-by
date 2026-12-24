@@ -1,0 +1,65 @@
+{
+  "name": "use-by",
+  "version": "0.1.0",
+  "mcpName": "io.github.ACHultman/use-by",
+  "description": "Knows when your things expire and tells you before they do.",
+  "license": "MIT",
+  "author": "Adam Hultman",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ACHultman/use-by.git"
+  },
+  "homepage": "https://github.com/ACHultman/use-by#readme",
+  "bugs": "https://github.com/ACHultman/use-by/issues",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "expiry",
+    "tls",
+    "certificate",
+    "domain",
+    "rdap",
+    "endoflife",
+    "reminder",
+    "cli"
+  ],
+  "type": "module",
+  "bin": {
+    "use-by": "dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-assets.mjs",
+    "prepare": "npm run build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "smoke": "node scripts/smoke-packed.mjs",
+    "check": "npm run lint && npm run typecheck && npm test && npm run smoke",
+    "pedant": "npx -y --allow-git=root github:ACHultman/mcp-pedant#v0.2.0 --fail-on low --probe-writes -- node dist/index.js mcp",
+    "mcpb": "node scripts/build-mcpb.mjs",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@peculiar/x509": "^3.1.0",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.19.0",
+    "eslint": "^10.17.0",
+    "reflect-metadata": "^0.2.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}

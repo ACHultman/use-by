@@ -1,0 +1,30 @@
+{
+  "items": [
+    {
+      "kind": "eol",
+      "target": "nodejs@22",
+      "if_lapsed": "The oldest Node this project supports stops getting security fixes. Raise engines.node and drop it from CI."
+    },
+    {
+      "kind": "actions",
+      "target": ".",
+      "lead_days": 60,
+      "if_lapsed": "CI or the release workflow starts failing on a retired action or runner."
+    },
+    {
+      "kind": "npm",
+      "target": "@modelcontextprotocol/server",
+      "if_lapsed": "The MCP SDK this is built on is no longer maintained under this name."
+    },
+    {
+      "kind": "npm",
+      "target": "zod",
+      "if_lapsed": "The schema library every tool input goes through is no longer maintained."
+    },
+    {
+      "kind": "tls",
+      "target": "endoflife.date",
+      "if_lapsed": "The eol checker cannot reach its source."
+    }
+  ]
+}

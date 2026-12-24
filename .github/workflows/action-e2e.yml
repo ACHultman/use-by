@@ -1,0 +1,101 @@
+name: Action end to end
+
+# Run by hand. Drives the Action through a whole life: something enters its
+# warning window and an issue opens; a second run edits that issue instead of
+# opening another; the thing is renewed and the issue closes. It uses its own
+# label, so it never touches the issue the Expiry workflow owns.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: action-e2e
+  cancel-in-progress: false
+
+jobs:
+  lifecycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      LABEL: use-by-e2e
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Start clean
+        run: |
+          gh label create "$LABEL" --description "Opened by the Action's end-to-end test" --color ededed --force
+          for n in $(gh issue list --label "$LABEL" --state open --json number --jq '.[].number'); do gh issue close "$n"; done
+
+      - name: "Config 1: a lease that expires in ten days"
+        run: |
+          soon=$(date -u -d '+10 days' +%F)
+          printf '{"items":[{"kind":"manual","target":"Office lease","expires":"%s","if_lapsed":"We move out."},{"kind":"eol","target":"nodejs@24"}]}\n' "$soon" > e2e.json
+      - id: first
+        uses: ./
+        with:
+          config: e2e.json
+          label: ${{ env.LABEL }}
+      - name: One issue opened
+        run: |
+          test "${{ steps.first.outputs.action }}" = opened
+          test "${{ steps.first.outputs.due }}" = 1
+          test "$(gh issue list --label "$LABEL" --state open --json number --jq length)" = 1
+          gh issue view "${{ steps.first.outputs.issue }}" --json title,body --jq '.title, .body'
+          gh issue view "${{ steps.first.outputs.issue }}" --json body --jq .body | grep -q 'Office lease'
+
+      - id: again
+        uses: ./
+        with:
+          config: e2e.json
+          label: ${{ env.LABEL }}
+      - name: Same again changes nothing
+        run: |
+          test "${{ steps.again.outputs.action }}" = unchanged
+          test "${{ steps.again.outputs.issue }}" = "${{ steps.first.outputs.issue }}"
+
+      - name: "Config 2: a second thing is overdue, with markup in its name"
+        run: |
+          soon=$(date -u -d '+10 days' +%F)
+          printf '{"items":[{"kind":"manual","target":"Office lease","expires":"%s","if_lapsed":"We move out."},{"kind":"manual","target":"Signing cert <b>bold</b> @ACHultman | pipe","expires":"2020-01-01"}]}\n' "$soon" > e2e.json
+      - id: second
+        uses: ./
+        with:
+          config: e2e.json
+          label: ${{ env.LABEL }}
+      - name: The same issue was edited, and nothing in it is live markup
+        run: |
+          test "${{ steps.second.outputs.action }}" = updated
+          test "${{ steps.second.outputs.issue }}" = "${{ steps.first.outputs.issue }}"
+          test "$(gh issue list --label "$LABEL" --state open --json number --jq length)" = 1
+          gh issue view "${{ steps.second.outputs.issue }}" --json title --jq .title | grep -q '2 things need attention'
+          # GitHub renders the body. No <b> element and no mention link came out of it.
+          gh api "repos/$GITHUB_REPOSITORY/issues/${{ steps.second.outputs.issue }}" -H 'accept: application/vnd.github.html+json' --jq .body_html > body.html
+          ! grep -q '<b>bold</b>' body.html
+          ! grep -q 'user-mention' body.html
+
+      - name: "Config 3: renewed"
+        run: printf '{"items":[{"kind":"manual","target":"Office lease","expires":"2099-01-01"}]}\n' > e2e.json
+      - id: third
+        uses: ./
+        with:
+          config: e2e.json
+          label: ${{ env.LABEL }}
+      - name: The issue closed
+        run: |
+          test "${{ steps.third.outputs.action }}" = closed
+          test "$(gh issue list --label "$LABEL" --state open --json number --jq length)" = 0
+          test "$(gh issue view "${{ steps.third.outputs.issue }}" --json state --jq .state)" = CLOSED
+
+      - id: fourth
+        uses: ./
+        with:
+          config: e2e.json
+          label: ${{ env.LABEL }}
+      - name: Nothing due, nothing opened
+        run: test "${{ steps.fourth.outputs.action }}" = none

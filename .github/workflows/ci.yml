@@ -1,0 +1,158 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Node ${{ matrix.node }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        node: [22, 24, 26]
+        include:
+          - os: macos-latest
+            node: 24
+          - os: windows-latest
+            node: 24
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      # npm ci runs the prepare script, which is the build.
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      # Units, recorded answers over local TLS, the MCP server in both protocol
+      # eras, the CLI, the dashboard's HTTP rules, and the compiled binary over real stdio.
+      - run: npm test
+      - name: Packed tarball installs and serves
+        run: npm run smoke
+
+  pedant:
+    name: mcp-pedant audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The audit calls whats_due and list_items, which are read-only, and with
+      # --probe-writes sends the other four tools arguments their schemas
+      # reject. Nothing valid is written, nothing leaves the machine, and this
+      # is a throwaway directory.
+      - run: echo "USE_BY_DATA_DIR=$RUNNER_TEMP/pedant-data" >> "$GITHUB_ENV"
+      # The reviewer is pinned to a release tag so its rules hold still.
+      # Dependabot proposes the next one.
+      - uses: ACHultman/mcp-pedant@v0.2.0
+        with:
+          target: node dist/index.js mcp
+          fail-on: low
+          args: --probe-writes
+          # The audited server gets PATH, HOME and little else unless a variable is named here.
+          pass-env: USE_BY_DATA_DIR
+      - name: The audit wrote nothing
+        run: test ! -e "$USE_BY_DATA_DIR"
+
+  dashboard:
+    name: Dashboard in a browser, with axe
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Chromium, light and dark. The page is driven for real; the network layer is given no names to resolve.
+      - run: npm run e2e
+
+  action:
+    name: The Action, against this repository's own config
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Everything action.yml does except talk to the issue tracker: build from
+      # a clean checkout, read use-by.json, run the checks for real, exit by the result.
+      - run: npm ci --no-audit --no-fund
+      # Exit 1 means something is due, which is the Expiry workflow's business. 2 or 3 means this did not work.
+      - run: node dist/index.js check --config use-by.json || test $? -eq 1
+        env:
+          USE_BY_DATA_DIR: ${{ runner.temp }}/use-by
+
+  secrets:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Scan the whole history
+        env:
+          GITLEAKS_VERSION: 8.30.1
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz gitleaks
+          ./gitleaks git --redact --verbose
+
+  install:
+    # GitHub is the only place this is published, so the install path is
+    # tested the way a user hits it: npx, a git spec, an empty cache.
+    name: Install from git, npm ${{ matrix.npm }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        npm: [10, 11, 12]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm install -g npm@${{ matrix.npm }}
+      - name: Let git fetch this repository while it is private
+        # Does nothing for a public repository. Remove it once yours is.
+        env:
+          REPO_URL: github.com/${{ github.repository }}
+          TOKEN: ${{ github.token }}
+        run: |
+          git config --global url."https://x-access-token:${TOKEN}@${REPO_URL}".insteadOf "https://${REPO_URL}"
+          git config --global --add url."https://x-access-token:${TOKEN}@${REPO_URL}".insteadOf "ssh://git@${REPO_URL}"
+      - name: npx from this commit, in an empty directory with an empty cache
+        shell: bash
+        env:
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          want=$(node -p "require('./package.json').version")
+          cd "$(mktemp -d)"
+          # A 12-character SHA, because npm 10 cannot install a git spec
+          # pinned to a full 40-character one. --allow-git=root is what npm 12
+          # requires; 10 and 11 accept and ignore it.
+          got=$(npx -y --allow-git=root --cache "$RUNNER_TEMP/npm-cache" \
+            "github:${GITHUB_REPOSITORY}#${SHA:0:12}" --version)
+          echo "npm $(npm --version) installed $got, expected $want"
+          test "$got" = "$want"

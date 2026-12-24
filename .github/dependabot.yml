@@ -1,0 +1,15 @@
+# The reviewer and the actions in CI are pinned so a green run means the same
+# thing next month. This is what moves the pins.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      dev:
+        dependency-type: development

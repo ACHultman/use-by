@@ -1,0 +1,110 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f7f6f3;
+  --panel: #ffffff;
+  --ink: #1c1b19;
+  --muted: #5c5952;
+  --line: #d9d6ce;
+  --accent: #1f4fa3;
+  --accent-ink: #ffffff;
+  --red: #a3201a;
+  --red-bg: #fbe9e7;
+  --amber: #7a4d00;
+  --amber-bg: #fdf0d2;
+  --green: #1f6b3a;
+  --green-bg: #e3f3e8;
+  --grey: #55524b;
+  --grey-bg: #ebe9e3;
+  --focus: #1f4fa3;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141413;
+    --panel: #1e1e1c;
+    --ink: #edebe6;
+    --muted: #aba79d;
+    --line: #3a3935;
+    --accent: #9dbcf5;
+    --accent-ink: #10203f;
+    --red: #ffb1a8;
+    --red-bg: #4a1714;
+    --amber: #f5cf7d;
+    --amber-bg: #3f2c05;
+    --green: #9bdcae;
+    --green-bg: #12351f;
+    --grey: #c5c1b7;
+    --grey-bg: #2c2b28;
+    --focus: #9dbcf5;
+  }
+}
+* { box-sizing: border-box; }
+html { font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--ink); }
+.top, main, footer { max-width: 68rem; margin: 0 auto; padding: 0 1.25rem; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-top: 1.5rem; }
+h1 { font-size: 1.6rem; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 1.05rem; margin: 2rem 0 0.6rem; }
+.sub, .note, footer p { color: var(--muted); margin: 0.2rem 0; font-size: 0.92rem; }
+footer { padding-top: 2rem; padding-bottom: 2rem; }
+#status { min-height: 1.5rem; margin: 0.75rem 0 0; font-size: 0.95rem; }
+#status.error { color: var(--red); font-weight: 600; }
+
+button, input, select { font: inherit; color: inherit; }
+button { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 0.4rem 0.8rem; cursor: pointer; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button:disabled { opacity: 0.6; cursor: progress; }
+button.small { padding: 0.15rem 0.55rem; font-size: 0.85rem; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.counts { list-style: none; display: flex; flex-wrap: wrap; gap: 0.6rem; padding: 0; margin: 1rem 0 0; }
+.counts li { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem 0.9rem; min-width: 6.5rem; }
+.counts strong { display: block; font-size: 1.5rem; line-height: 1.2; }
+.counts span { color: var(--muted); font-size: 0.85rem; }
+
+.tag { display: inline-block; border-radius: 4px; padding: 0 0.45rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; white-space: nowrap; }
+.tag.expired, .tag.problem { color: var(--red); background: var(--red-bg); }
+.tag.due { color: var(--amber); background: var(--amber-bg); }
+.tag.ok { color: var(--green); background: var(--green-bg); }
+.tag.unknown { color: var(--grey); background: var(--grey-bg); }
+
+.card { background: var(--panel); border: 1px solid var(--line); border-left-width: 5px; border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.6rem; }
+.card.expired, .card.problem { border-left-color: var(--red); }
+.card.due { border-left-color: var(--amber); }
+.card h3 { margin: 0; font-size: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; }
+.card h3 .when { font-weight: 400; color: var(--muted); }
+.card p { margin: 0.25rem 0 0; font-size: 0.93rem; overflow-wrap: anywhere; }
+.card .problem-line { color: var(--red); }
+.card .meta, td .meta { color: var(--muted); font-size: 0.85rem; }
+.empty { color: var(--muted); background: var(--panel); border: 1px dashed var(--line); border-radius: 8px; padding: 0.9rem 1rem; margin: 0; }
+
+.timeline { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem 1rem 0.5rem; overflow: hidden; }
+.axis { position: relative; height: 1.4rem; border-bottom: 1px solid var(--line); margin-bottom: 0.4rem; }
+.axis span { position: absolute; top: 0; font-size: 0.75rem; color: var(--muted); border-left: 1px solid var(--line); padding-left: 0.25rem; height: 100%; white-space: nowrap; }
+.table-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+th { font-size: 0.8rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
+td.what { min-width: 14rem; overflow-wrap: anywhere; }
+td.what strong { display: block; }
+td.date { white-space: nowrap; }
+td.acts { white-space: nowrap; text-align: right; }
+td.acts button + button { margin-left: 0.3rem; }
+code { font: 0.82rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--muted); overflow-wrap: anywhere; }
+
+form { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.75rem 1rem; align-items: end; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; margin-top: 0.6rem; }
+form label { display: grid; gap: 0.25rem; font-size: 0.88rem; font-weight: 600; }
+form label.wide { grid-column: 1 / -1; }
+input, select { border: 1px solid var(--muted); background: var(--bg); border-radius: 6px; padding: 0.4rem 0.55rem; width: 100%; font-weight: 400; }
+::placeholder { color: var(--muted); opacity: 1; }
+form button { justify-self: start; }
+[hidden] { display: none !important; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.lanes { list-style: none; margin: 0; padding: 0; }
+.lane { height: 2.1rem; }
+.lane .name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.82rem; }
+.lane .bar { height: 0.35rem; min-width: 0.35rem; margin-top: 0.1rem; border-radius: 3px; }
+.lane .bar.expired, .lane .bar.problem { background: var(--red); }
+.lane .bar.due { background: var(--amber); }
+.lane .bar.ok { background: var(--green); }
+.lane .bar.unknown { background: var(--grey); }

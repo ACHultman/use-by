@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.ACHultman/use-by",
+  "title": "Use By",
+  "description": "Knows when your things expire and tells you before they do.",
+  "version": "0.1.0",
+  "websiteUrl": "https://github.com/ACHultman/use-by#install",
+  "repository": {
+    "url": "https://github.com/ACHultman/use-by",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/ACHultman/use-by/releases/download/v0.1.0/use-by-0.1.0.mcpb",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

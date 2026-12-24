@@ -1,0 +1,42 @@
+name: Release
+
+# Runs when a GitHub Release is published for a vX.Y.Z tag.
+#   1. Refuses a tag that disagrees with package.json.
+#   2. Runs the same checks as CI, on the tagged commit.
+#   3. Builds the MCP Bundle and the registry's server.json for it, and
+#      attaches both to the release.
+# Nothing is published to npm or to the MCP Registry.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: The tag is the version in package.json
+        run: test "v$(node -p "require('./package.json').version")" = "$TAG"
+      - run: npm ci
+      - run: npm run check
+      - name: Build the MCP Bundle
+        run: npm run mcpb
+      - name: Attach the bundle and its server.json to the release
+        run: |
+          shasum -a 256 build/*.mcpb | tee -a "$GITHUB_STEP_SUMMARY"
+          gh release upload "$TAG" build/*.mcpb build/server.json --clobber
