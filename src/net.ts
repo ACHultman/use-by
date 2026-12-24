@@ -177,6 +177,7 @@ export interface TlsInfo {
 }
 
 const MAX_REDIRECTS = 3;
+const MEMO_MS = 30_000;
 const MAX_CHAIN = 12;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -189,8 +190,12 @@ export class Net {
   readonly #now: () => Date;
   /** Per host: when its queue next has room. This is the rate limit. */
   readonly #nextSlot = new Map<string, number>();
-  /** Responses already fetched in this run, so ten items on one product cost one request. */
-  readonly #memo = new Map<string, Promise<FetchResult>>();
+  /**
+   * Responses fetched in the last half minute, so ten items on one product
+   * cost one request. Short-lived on purpose: the MCP server and the
+   * dashboard keep one Net for hours, and a later check must ask again.
+   */
+  readonly #memo = new Map<string, { at: number; result: Promise<FetchResult> }>();
 
   constructor(options: NetOptions = {}) {
     this.#options = options;
@@ -234,13 +239,15 @@ export class Net {
   /** GET over HTTPS with every rule at the top of this file applied. */
   async get(url: string, options: FetchOptions): Promise<FetchResult> {
     const key = `${options.accept ?? ""} ${url}`;
+    const now = Date.now();
+    for (const [k, entry] of this.#memo) if (now - entry.at > MEMO_MS) this.#memo.delete(k);
     const running = this.#memo.get(key);
-    if (running) return running;
-    const started = this.#getUncached(url, options);
-    this.#memo.set(key, started);
+    if (running) return running.result;
+    const result = this.#getUncached(url, options);
+    this.#memo.set(key, { at: now, result });
     // A failure is not worth remembering; the next item may have better luck.
-    started.catch(() => this.#memo.delete(key));
-    return started;
+    result.catch(() => this.#memo.delete(key));
+    return result;
   }
 
   async #getUncached(url: string, options: FetchOptions): Promise<FetchResult> {

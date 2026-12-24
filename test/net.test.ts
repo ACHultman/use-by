@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Net, NetError, isSpecialAddress, normaliseHost } from "../src/net.js";
 import { daysFromNow, internet, issue, scratch, type Internet } from "./helpers.js";
@@ -187,6 +187,19 @@ describe("the network layer", () => {
     const one = net();
     await Promise.all([one.get("https://api.example/same", { maxBytes: 1000 }), one.get("https://api.example/same", { maxBytes: 1000 })]);
     expect(web.hits).toEqual(["api.example /same"]);
+  });
+
+  it("asks again once that answer is half a minute old, however long the process lives", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const one = net();
+      await one.get("https://api.example/later", { maxBytes: 1000 });
+      vi.setSystemTime(Date.now() + 31_000);
+      await one.get("https://api.example/later", { maxBytes: 1000 });
+      expect(web.hits).toEqual(["api.example /later", "api.example /later"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("serves from the disk cache until the answer is too old, and never caches a failure", async () => {
