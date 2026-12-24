@@ -34,6 +34,8 @@ export class StoreError extends UserError {
   }
 }
 
+class LostLock extends StoreError {}
+
 export const MAX_ITEMS = 500;
 
 /** A lock older than this was left behind by a process that died holding it. A write takes milliseconds. */
@@ -178,6 +180,18 @@ export class FileStore implements ItemStore {
   }
 
   async transact<T>(change: (items: Item[]) => { items: Item[]; result: T }): Promise<T> {
+    // A change is a function of what is in the file, so one that lost its
+    // lock before writing can simply be done again from the start.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.#once(change);
+      } catch (error) {
+        if (!(error instanceof LostLock) || attempt >= 3) throw error;
+      }
+    }
+  }
+
+  #once<T>(change: (items: Item[]) => { items: Item[]; result: T }): Promise<T> {
     return this.#exclusive(async () => {
       const data = await this.#read();
       const { items, result } = change(data.items);
@@ -224,7 +238,7 @@ export class FileStore implements ItemStore {
       // enough to lose its lock read the file before somebody else changed it.
       if (this.#owner === null || (await this.#lockState())?.owner !== this.#owner) {
         await rm(temp, { force: true }).catch(() => undefined);
-        throw new StoreError("Another process took over the store while this one was stalled. Nothing was written. Try again.");
+        throw new LostLock("Another process took over the store while this one was stalled. Nothing was written. Try again.");
       }
       // On Windows a rename over a file another process has open for reading
       // fails with EPERM or EBUSY for as long as the read takes.

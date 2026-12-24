@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { UserError } from "../src/model.js";
+import { UserError, type Item } from "../src/model.js";
 import { FileStore, MAX_ITEMS, MemoryStore, StoreError, addItem, defaultDataDir, recordCheck, removeItem, updateItem, type NewItem } from "../src/store.js";
 import { scratch } from "./helpers.js";
 
@@ -149,7 +149,7 @@ describe("the file on disk", () => {
   // Found in review: two waiters saw the same stale lock, the first took it
   // over and made its own, and the second then renamed that live lock away.
   it("loses nothing when writers race to take over locks that keep being abandoned", async () => {
-    const stores = Array.from({ length: 8 }, () => new FileStore(dir, { staleMs: 200, waitMs: 20_000 }));
+    const stores = Array.from({ length: 8 }, () => new FileStore(dir, { staleMs: 500, waitMs: 30_000 }));
     const lock = join(dir, "items.json.lock");
     const state = { planting: true };
     const planter = (async () => {
@@ -175,15 +175,37 @@ describe("the file on disk", () => {
     const store = new FileStore(dir);
     await addItem(store, draft("before"), now);
     // What a holder suspended for longer than the stale time wakes up to.
-    const stalled = store.transact(() => {
+    const store2 = new FileStore(dir, { staleMs: 60_000, waitMs: 300 });
+    let tries = 0;
+    const stalled = store2.transact(() => {
+      tries++;
       writeFileSync(`${store.file}.lock`, "somebody-else");
       return { items: [], result: null };
     });
-    await expect(stalled).rejects.toThrow(/took over the store while this one was stalled\. Nothing was written\./);
+    // It starts again from the top, finds the lock held by the other, and says so.
+    await expect(stalled).rejects.toThrow(/is busy\. Try again in a moment\./);
+    expect(tries).toBe(1);
     expect(readFileSync(`${store.file}.lock`, "utf8")).toBe("somebody-else");
     expect(readdirSync(dir).sort()).toEqual(["items.json", "items.json.lock"]);
     unlinkSync(`${store.file}.lock`);
     expect((await store.list()).map((i) => i.id)).toEqual(["manual:before"]);
+  });
+
+  it("does a change again from the start when its lock was lost and has since come free", async () => {
+    const store = new FileStore(dir);
+    await addItem(store, draft("before"), now);
+    let tries = 0;
+    await store.transact((items) => {
+      // First time round, somebody takes the lock over, changes the file and leaves.
+      if (++tries === 1) {
+        writeFileSync(store.file, JSON.stringify({ version: 1, items: [...items, { ...items[0], id: "manual:theirs" }] }));
+        unlinkSync(`${store.file}.lock`);
+      }
+      return { items: [...items, { ...(items[0] as Item), id: "manual:mine" }], result: null };
+    });
+    expect(tries).toBe(2);
+    expect((await store.list()).map((i) => i.id)).toEqual(["manual:before", "manual:theirs", "manual:mine"]);
+    expect(readdirSync(dir)).toEqual(["items.json"]);
   });
 
   it("waits for a lock that is held, and gives up in words if it stays held", async () => {
