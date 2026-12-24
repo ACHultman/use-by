@@ -18,3 +18,7 @@ updates:
       # TypeScript major waits for it; take that bump by hand.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # The types follow the oldest Node this runs on, so that an API newer
+      # than that does not compile.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
