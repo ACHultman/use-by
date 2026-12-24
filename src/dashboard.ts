@@ -135,7 +135,14 @@ export async function startDashboard({ store, net, port = 0, now = () => new Dat
   const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     // 1. The Host header has to be ours.
     if (!hosts.includes(req.headers.host ?? "")) throw new HttpError(421, "This server only answers to its own address.");
-    const url = new URL(req.url ?? "/", origins[0]);
+    let url: URL;
+    try {
+      url = new URL(req.url ?? "/", origins[0]);
+    } catch {
+      throw new HttpError(400, "That is not an address this server understands.");
+    }
+    // "//x" and "http://x/" are addresses of other hosts. Nothing here lives at one.
+    if (url.origin !== origins[0]) throw new HttpError(400, "That is not an address this server understands.");
     const method = req.method ?? "GET";
     if (method !== "GET" && method !== "POST") throw new HttpError(405, "GET and POST only.");
 

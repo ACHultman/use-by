@@ -19,7 +19,7 @@ import {
 } from "./model.js";
 import type { Net } from "./net.js";
 import { when } from "./render.js";
-import { addItem, removeItem, updateItem, type ItemStore } from "./store.js";
+import { StoreError, addItem, removeItem, updateItem, type ItemStore } from "./store.js";
 import { clean, looksLikeSecret, plural } from "./text.js";
 
 export const SERVER_NAME = "use-by";
@@ -95,6 +95,8 @@ function fail(text: string): CallToolResult & { isError: true } {
 
 /** Failures that are already sentences become tool errors. Anything else is a bug, and is reported as one. */
 function failure(error: unknown): CallToolResult & { isError: true } {
+  // A person at a terminal is told where the store is. A model is not: the path names a home directory.
+  if (error instanceof StoreError) return fail(error.withoutPath);
   if (error instanceof UserError) return fail(error.message);
   console.error(`${SERVER_NAME}: unexpected error:`, error);
   return fail("Something went wrong inside the server. The details are in its log (stderr), not here.");
@@ -407,7 +409,10 @@ export function createServer({ store, net, now = () => new Date() }: ServerOptio
     },
     async (uri) => {
       const at = now();
-      const items = (await store.list()).sort(bySoonest(at)).map((i) => toWire(i, at));
+      const stored = await store.list().catch((error: unknown) => {
+        throw error instanceof StoreError ? new Error(error.withoutPath) : error;
+      });
+      const items = stored.sort(bySoonest(at)).map((i) => toWire(i, at));
       return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ as_of: at.toISOString(), items }, null, 2) }] };
     },
   );

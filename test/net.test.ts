@@ -16,6 +16,8 @@ describe("which addresses are off limits", () => {
     "::1", "::", "fe80::1", "fc00::1", "fd00:ec2::254", "ff02::1", "2001:db8::1",
     // An IPv4 address wearing IPv6: mapped, NAT64 and 6to4.
     "::ffff:127.0.0.1", "::ffff:7f00:1", "::ffff:10.0.0.1", "::ffff:169.254.169.254", "64:ff9b::7f00:1", "2002:7f00:1::",
+    // The two older ways of doing the same: IPv4-compatible and IPv4-translated.
+    "::127.0.0.1", "::10.0.0.1", "::ffff:0:127.0.0.1",
     "not an address",
   ])("refuses %s", (address) => {
     expect(isSpecialAddress(address)).toBe(true);

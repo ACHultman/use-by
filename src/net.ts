@@ -61,6 +61,8 @@ const SPECIAL: readonly [string, number, "ipv4" | "ipv6"][] = [
   ["240.0.0.0", 4, "ipv4"], // reserved, and broadcast
   ["::", 128, "ipv6"], // unspecified
   ["::1", 128, "ipv6"], // loopback
+  ["::", 96, "ipv6"], // IPv4-compatible (deprecated): ::127.0.0.1
+  ["::ffff:0:0:0", 96, "ipv6"], // IPv4-translated (SIIT): ::ffff:0:127.0.0.1
   ["64:ff9b::", 96, "ipv6"], // NAT64: an IPv4 address in disguise
   ["64:ff9b:1::", 48, "ipv6"], // local-use NAT64
   ["100::", 64, "ipv6"], // discard

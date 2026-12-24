@@ -74,7 +74,7 @@ jobs:
       - name: "Config 2: a second thing is overdue, with markup in its name"
         run: |
           soon=$(date -u -d '+10 days' +%F)
-          printf '{"items":[{"kind":"manual","target":"Office lease","expires":"%s","if_lapsed":"We move out."},{"kind":"manual","target":"Signing cert <b>bold</b> @ACHultman | pipe","expires":"2020-01-01"}]}\n' "$soon" > e2e.json
+          printf '{"items":[{"kind":"manual","target":"Office lease","expires":"%s","if_lapsed":"We move out."},{"kind":"manual","target":"Signing cert <b>bold</b> @ACHultman | pipe https://example.com/x www.example.org #1 GH-1","expires":"2020-01-01"}]}\n' "$soon" > e2e.json
       - id: second
         uses: ./
         with:
@@ -90,6 +90,10 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/issues/${{ steps.second.outputs.issue }}" -H 'accept: application/vnd.github.html+json' --jq .body_html > body.html
           ! grep -q '<b>bold</b>' body.html
           ! grep -q 'user-mention' body.html
+          # Nor a link from a bare URL, nor a reference to another issue.
+          cat body.html
+          ! grep -q 'href="[^"]*example\.' body.html
+          ! grep -q 'issue-link' body.html
 
       - name: "Config 3: renewed"
         run: printf '{"items":[{"kind":"manual","target":"Office lease","expires":"2099-01-01"}]}\n' > e2e.json

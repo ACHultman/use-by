@@ -96,6 +96,17 @@ describe("the dashboard server", () => {
     expect((await http("GET", "/api/items", { host: `localhost:${dashboard.port}`, cookie })).status).toBe(200);
   });
 
+  // Found in review: these threw before any check and came back as a 500 with a stack trace in the terminal.
+  it("answers an address that is not a path with a plain 400", async () => {
+    for (const path of ["//", "//evil.example/api/items", "http://[", "http://evil.example/api/items"]) {
+      for (const headers of [{}, { cookie }]) {
+        const answer = await http("GET", path, headers);
+        expect(answer.status, path).toBe(400);
+        expect(answer.body).toBe(JSON.stringify({ error: "That is not an address this server understands." }));
+      }
+    }
+  });
+
   it("sends no CORS headers, on anything, including a preflight", async () => {
     const answers = [
       await http("GET", "/api/items", { cookie, origin: "https://evil.example" }),

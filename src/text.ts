@@ -5,11 +5,18 @@
  * model or an issue sees it.
  */
 
-// C0 and C1 controls (which include ESC, the start of every terminal escape
-// sequence), DEL, bidirectional overrides and isolates, zero-width characters,
-// line and paragraph separators, and the byte order mark.
-// eslint-disable-next-line no-control-regex -- control characters are the point
-const UNSAFE = /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g;
+// What nobody can see but something still reads:
+// - C0 and C1 controls (which include ESC, the start of every terminal escape
+//   sequence) and DEL;
+// - every format character (\p{Cf}): bidirectional overrides and isolates,
+//   zero-width characters, the soft hyphen, the byte order mark, and the
+//   "tag" block U+E0000-E007F, which is invisible on a screen and plain
+//   ASCII to a language model;
+// - line and paragraph separators, variation selectors, and the fillers
+//   that render as nothing.
+// The u flag matters: without it the class cannot see past U+FFFF.
+// eslint-disable-next-line no-control-regex, no-misleading-character-class -- control and combining characters are the point
+const UNSAFE = /[\u0000-\u001f\u007f-\u009f\p{Cf}\u2028\u2029\u115f\u1160\u3164\uffa0\ufe00-\ufe0f\ufff9-\ufffb\u{e0000}-\u{e0fff}]/gu;
 
 /** One line of plain text: no control characters, collapsed whitespace, a length cap. */
 export function clean(value: unknown, max = 200): string {
@@ -19,12 +26,21 @@ export function clean(value: unknown, max = 200): string {
   return points.length > max ? `${points.slice(0, max - 1).join("")}…` : text;
 }
 
-/** Text for a GitHub issue body: cleaned, then nothing in it is markup or a mention. */
+/**
+ * Text for a GitHub issue body: cleaned, then nothing in it is markup, a
+ * mention, a link or a reference. GitHub links bare URLs, www. names, @names,
+ * #123 and GH-123 without being asked, and a link to somebody else's issue
+ * leaves a note on it. A word joiner (U+2060, invisible) in the right place
+ * stops each of those; an escape alone does not.
+ */
 export function markdownText(value: unknown, max = 200): string {
   return clean(value, max)
     .replace(/[\\`*_{}[\]()#+!|<>~&]/g, (c) => `\\${c}`)
-    // A zero-width joiner would be stripped by clean(); an escaped @ still notifies. Break the mention instead.
-    .replace(/@/g, "@\u2060");
+    .replace(/@/g, "@\u2060")
+    .replace(/#/g, "#\u2060")
+    .replace(/:\/\//g, ":\u2060//")
+    .replace(/\bwww\./gi, (m) => `${m.slice(0, 3)}\u2060.`)
+    .replace(/\bGH-/gi, (m) => `${m.slice(0, 2)}\u2060-`);
 }
 
 const SECRET_PATTERNS: readonly [RegExp, string][] = [

@@ -20,6 +20,18 @@ interface StoreFile {
 /** An error whose message is safe and useful to show as is. */
 export class StoreError extends UserError {
   override name = "StoreError";
+  readonly #path: string | undefined;
+
+  /** `path`, when given, is the part of the message a person may see and a model may not. */
+  constructor(message: string, path?: string) {
+    super(message);
+    this.#path = path;
+  }
+
+  /** The same sentence without the path, which has a home directory and a user name in it. */
+  get withoutPath(): string {
+    return this.#path === undefined ? this.message : this.message.replaceAll(this.#path, "its data directory");
+  }
 }
 
 export const MAX_ITEMS = 500;
@@ -141,6 +153,8 @@ export class MemoryStore implements ItemStore {
 export class FileStore implements ItemStore {
   readonly file: string;
   readonly #lock: string;
+  /** The name in the lock file while this instance holds it. */
+  #owner: string | null = null;
 
   readonly #staleMs: number;
   readonly #waitMs: number;
@@ -182,7 +196,7 @@ export class FileStore implements ItemStore {
       text = await readFile(this.file, "utf8");
     } catch (error) {
       if (codeOf(error) === "ENOENT") return { version: 1, items: [] };
-      throw new StoreError(`Could not read the store at ${this.file}: ${codeOf(error) ?? "unknown error"}.`);
+      throw new StoreError(`Could not read the store at ${this.file}: ${codeOf(error) ?? "unknown error"}.`, this.file);
     }
     try {
       const parsed = JSON.parse(text) as Partial<Record<keyof StoreFile, unknown>>;
@@ -192,7 +206,7 @@ export class FileStore implements ItemStore {
     } catch {
       // Fall through to the one message for every kind of unreadable file.
     }
-    throw new StoreError(`The store at ${this.file} is not one this version wrote. Move it aside to start again.`);
+    throw new StoreError(`The store at ${this.file} is not one this version wrote. Move it aside to start again.`, this.file);
   }
 
   /** Write beside the file, flush, and rename over it, so a crash leaves the old file or the new one. */
@@ -205,6 +219,12 @@ export class FileStore implements ItemStore {
         await handle.sync();
       } finally {
         await handle.close();
+      }
+      // Last look before the write lands: a process that was suspended long
+      // enough to lose its lock read the file before somebody else changed it.
+      if (this.#owner === null || (await this.#lockState())?.owner !== this.#owner) {
+        await rm(temp, { force: true }).catch(() => undefined);
+        throw new StoreError("Another process took over the store while this one was stalled. Nothing was written. Try again.");
       }
       // On Windows a rename over a file another process has open for reading
       // fails with EPERM or EBUSY for as long as the read takes.
@@ -220,49 +240,94 @@ export class FileStore implements ItemStore {
       }
     } catch (error) {
       await rm(temp, { force: true }).catch(() => undefined);
-      throw new StoreError(`Could not write the store at ${this.file}: ${codeOf(error) ?? "unknown error"}.`);
+      if (error instanceof StoreError) throw error;
+      throw new StoreError(`Could not write the store at ${this.file}: ${codeOf(error) ?? "unknown error"}.`, this.file);
     }
   }
 
   /**
    * One writer at a time, across processes. The lock is a file created with
-   * the exclusive flag, which is atomic on every platform Node runs on.
+   * the exclusive flag, which is atomic on every platform Node runs on. It
+   * holds a name only its maker knows.
    *
-   * A lock left by a process that died is taken over by renaming it to a
-   * unique name first. Rename is atomic, so when two waiters find the same
-   * stale lock, one rename succeeds and the other finds nothing to rename.
+   * A lock left by a process that died is taken over, and that is the
+   * delicate part. Two waiters can see the same stale lock; if each simply
+   * removed "the lock file", the second would remove the fresh lock the
+   * first had just made. So a takeover happens under a second exclusive
+   * file, and inside it the lock is looked at again: it is removed only if
+   * it is still stale and still carries the name that was seen.
+   *
+   * A holder that was suspended for longer than the stale time and lost its
+   * lock finds that out twice: it will not write (see #write), and it will
+   * not remove a lock that is no longer its own.
    */
   async #exclusive<T>(work: () => Promise<T>): Promise<T> {
     const unusable = (error: unknown) =>
-      new StoreError(`Could not write to the data directory ${this.dir}: ${codeOf(error) ?? "unknown error"}.`);
+      new StoreError(`Could not write the store in ${this.dir}: ${codeOf(error) ?? "unknown error"}.`, this.dir);
     await mkdir(this.dir, { recursive: true, mode: 0o700 }).catch((error: unknown) => {
       throw unusable(error);
     });
+    const mine = `${process.pid}.${randomBytes(8).toString("hex")}`;
     const deadline = Date.now() + this.#waitMs;
     for (;;) {
       try {
         const handle = await open(this.#lock, "wx", 0o600);
-        await handle.writeFile(String(process.pid)).catch(() => undefined);
+        try {
+          await handle.writeFile(mine);
+        } catch (error) {
+          await handle.close().catch(() => undefined);
+          await unlink(this.#lock).catch(() => undefined);
+          throw unusable(error);
+        }
         await handle.close();
         break;
       } catch (error) {
+        if (error instanceof StoreError) throw error;
         // Windows reports EPERM for a lock file another process is deleting.
         // Anywhere else EPERM means what it says, and waiting will not help.
         const contended = codeOf(error) === "EEXIST" || (codeOf(error) === "EPERM" && process.platform === "win32");
         if (!contended) throw unusable(error);
-        const age = await stat(this.#lock).then((s) => Date.now() - s.mtimeMs, () => 0);
-        if (age > this.#staleMs) {
-          const aside = `${this.#lock}.${process.pid}.${randomBytes(4).toString("hex")}.stale`;
-          await rename(this.#lock, aside).then(() => unlink(aside), () => undefined).catch(() => undefined);
-        } else if (Date.now() > deadline) {
-          throw new StoreError(`The store at ${this.file} is busy. Try again in a moment.`);
-        } else await sleep(5 + Math.random() * 25);
+        const seen = await this.#lockState();
+        if (seen && seen.age > this.#staleMs) await this.#takeOver(seen.owner);
+        else if (Date.now() > deadline) throw new StoreError(`The store at ${this.file} is busy. Try again in a moment.`, this.file);
+        else await sleep(5 + Math.random() * 25);
       }
     }
+    this.#owner = mine;
     try {
       return await work();
     } finally {
-      await unlink(this.#lock).catch(() => undefined);
+      this.#owner = null;
+      if ((await this.#lockState())?.owner === mine) await unlink(this.#lock).catch(() => undefined);
+    }
+  }
+
+  async #lockState(): Promise<{ owner: string; age: number } | null> {
+    try {
+      const [info, owner] = await Promise.all([stat(this.#lock), readFile(this.#lock, "utf8")]);
+      return { owner, age: Date.now() - info.mtimeMs };
+    } catch {
+      return null;
+    }
+  }
+
+  /** Remove a stale lock, if it is still the one that was seen. One process at a time. */
+  async #takeOver(owner: string): Promise<void> {
+    const guard = `${this.#lock}.takeover`;
+    try {
+      await (await open(guard, "wx", 0o600)).close();
+    } catch {
+      // Somebody else is taking over. If they died doing it, clear the way for the next try.
+      const age = await stat(guard).then((s) => Date.now() - s.mtimeMs, () => 0);
+      if (age > this.#staleMs) await unlink(guard).catch(() => undefined);
+      await sleep(5 + Math.random() * 25);
+      return;
+    }
+    try {
+      const again = await this.#lockState();
+      if (again?.owner === owner && again.age > this.#staleMs) await unlink(this.#lock).catch(() => undefined);
+    } finally {
+      await unlink(guard).catch(() => undefined);
     }
   }
 }

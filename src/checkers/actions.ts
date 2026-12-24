@@ -40,10 +40,15 @@ function majorOf(ref: string): number | null {
  * `uses: owner/name@ref` and for retired runner labels on lines that are not
  * comments. A workflow assembled from expressions or anchors can hide from it.
  */
+const MAX_LINE = 2000;
+
 export function scanWorkflow(file: string, text: string): Scan {
   const scan: Scan = { findings: [], references: 0, unjudged: 0 };
   const lines = text.split(/\r?\n/);
   for (const [index, raw] of lines.entries()) {
+    // No line of a workflow that matters here is this long, and a very long
+    // line is how a hostile file would try to keep a pattern busy.
+    if (raw.length > MAX_LINE) continue;
     const line = raw.replace(/^\s*-\s*/, "").trim();
     if (line.startsWith("#")) continue;
     const at = { file, line: index + 1 };
@@ -78,7 +83,9 @@ export function scanWorkflow(file: string, text: string): Scan {
     }
 
     // Runner labels: after runs-on, and in the matrix lists that feed it.
-    const code = line.replace(/\s+#.*$/, "");
+    // Not a regular expression: /\s+#.*$/ is quadratic on a long run of spaces.
+    const comment = line.search(/\s#/);
+    const code = comment < 0 ? line : line.slice(0, comment);
     for (const [label, date, source] of RUNNER_RETIRED) {
       const pattern = new RegExp(`(^|[\\s\\[,"':])${label.replace(/[.]/g, "\\.")}(-arm|-large|-xlarge)?($|[\\s\\],"'])`);
       if (pattern.test(code)) scan.findings.push({ ...at, what: `The ${label} runner image`, date, source });

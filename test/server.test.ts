@@ -1,5 +1,8 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { serveStdio, type StdioServerHandle } from "@modelcontextprotocol/server/stdio";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { Net } from "../src/net.js";
@@ -181,6 +184,17 @@ describe.each(ERAS)("the server over $era", ({ mode, negotiated }) => {
       expect(result.isError).toBe(true);
       expect(textOf(result)).toMatch(/Over MCP this checker reads public GitHub repositories only/);
     }
+  });
+
+  it("does not tell a model where the store is when the store is broken", async () => {
+    mkdirSync(dirname(store.file), { recursive: true });
+    writeFileSync(store.file, "not json");
+    const result = await call(client, "whats_due", {});
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toBe("The store at its data directory is not one this version wrote. Move it aside to start again.");
+    const read = await client.readResource({ uri: ITEMS_URI }).then(() => "read", (error: unknown) => String(error));
+    expect(read).toContain("its data directory");
+    expect(read).not.toContain(dirname(store.file));
   });
 
   it("will not connect to an internal host for a model, and has no argument that would make it", async () => {

@@ -197,6 +197,16 @@ describe("checkers against recorded answers", () => {
       expect(scanWorkflow("release.yml", fixture("workflow-current.yml"))).toEqual({ findings: [], references: 2, unjudged: 0 });
     });
 
+    // Found in review: a comment-stripping pattern that was quadratic on a
+    // run of spaces held the whole process for thirty seconds on one line.
+    it("is not kept busy by a line built to keep a pattern busy", () => {
+      const hostile = [`x${" ".repeat(255_000)}y`, `runs-on: ubuntu-20.04${" ".repeat(1900)}x`, `${" ".repeat(1500)}# ${"# ".repeat(200)}`, "    runs-on: ubuntu-20.04   # old"].join("\n");
+      const started = performance.now();
+      const scan = scanWorkflow("ci.yml", hostile);
+      expect(performance.now() - started).toBeLessThan(500);
+      expect(scan.findings.map((finding) => finding.line)).toEqual([2, 4]);
+    });
+
     it("gives a repository with no workflows a clean answer", async () => {
       expect(await check("actions", "ACHultman/nothing-here")).toEqual({ expires: null, summary: "0 workflow files, 0 action references. Nothing retired or scheduled to be.", problems: [] });
     });

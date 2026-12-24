@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -144,6 +144,46 @@ describe("the file on disk", () => {
     utimesSync(`${store.file}.lock`, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
     expect((await addItem(store, draft("a"), now)).created).toBe(true);
     expect(readdirSync(dir)).toEqual(["items.json"]);
+  });
+
+  // Found in review: two waiters saw the same stale lock, the first took it
+  // over and made its own, and the second then renamed that live lock away.
+  it("loses nothing when writers race to take over locks that keep being abandoned", async () => {
+    const stores = Array.from({ length: 8 }, () => new FileStore(dir, { staleMs: 200, waitMs: 20_000 }));
+    const lock = join(dir, "items.json.lock");
+    const state = { planting: true };
+    const planter = (async () => {
+      while (state.planting) {
+        try {
+          writeFileSync(lock, "dead", { flag: "wx" });
+          utimesSync(lock, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
+        } catch {
+          // held, or being taken over
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+    })();
+    await Promise.all(stores.map(async (store, s) => {
+      for (let i = 0; i < 25; i++) await addItem(store, draft(`s${s}-n${i}`), now);
+    }));
+    state.planting = false;
+    await planter;
+    expect((await new FileStore(dir).list()).length).toBe(200);
+  }, 60_000);
+
+  it("does not write, or remove the lock, once another process has taken the lock over", async () => {
+    const store = new FileStore(dir);
+    await addItem(store, draft("before"), now);
+    // What a holder suspended for longer than the stale time wakes up to.
+    const stalled = store.transact(() => {
+      writeFileSync(`${store.file}.lock`, "somebody-else");
+      return { items: [], result: null };
+    });
+    await expect(stalled).rejects.toThrow(/took over the store while this one was stalled\. Nothing was written\./);
+    expect(readFileSync(`${store.file}.lock`, "utf8")).toBe("somebody-else");
+    expect(readdirSync(dir).sort()).toEqual(["items.json", "items.json.lock"]);
+    unlinkSync(`${store.file}.lock`);
+    expect((await store.list()).map((i) => i.id)).toEqual(["manual:before"]);
   });
 
   it("waits for a lock that is held, and gives up in words if it stays held", async () => {
