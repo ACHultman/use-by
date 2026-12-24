@@ -109,7 +109,7 @@ export function renderIssue(report: Report): { title: string; body: string } {
   const title = `use-by: ${plural(n, "thing")} ${n === 1 ? "needs" : "need"} attention`;
   const rows = report.due.map((item) => {
     const detail = [...item.problems.map((p) => markdownText(p, 300)), item.summary ? markdownText(item.summary, 400) : ""].filter(Boolean).join("<br>");
-    return `| ${item.state} | ${date(item.expires).trim() || "none"} | ${when(item.days_left)} | **${markdownText(item.label, 120)}**<br>${detail} | ${markdownText(item.if_lapsed, 300)} | ${markdownText(verified(item, now), 300)} |`;
+    return `| ${item.state} | ${date(item.expires).trim() || "none"} | ${when(item.days_left)} | **${markdownText(item.label, 120)}**${detail ? `<br>${detail}` : ""} | ${markdownText(item.if_lapsed, 300)} | ${markdownText(verified(item, now), 300)} |`;
   });
   const silent = report.unverified.filter((u) => !report.due.some((d) => d.id === u.id));
   const body = [

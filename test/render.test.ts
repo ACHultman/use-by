@@ -38,8 +38,8 @@ describe("the issue body", () => {
     expect(body.startsWith(ISSUE_MARKER)).toBe(true);
     const rows = body.split("\n").filter((l) => l.startsWith("| expired") || l.startsWith("| due"));
     expect(rows).toEqual([
-      "| expired | 2026-12-01 | expired 23 days ago | **passport**<br> | It stops. | not machine-checked: the date is the one you gave |",
-      "| due | 2027-01-05 | in 11 days | **lease**<br> | It stops. | not machine-checked: the date is the one you gave |",
+      "| expired | 2026-12-01 | expired 23 days ago | **passport** | It stops. | not machine-checked: the date is the one you gave |",
+      "| due | 2027-01-05 | in 11 days | **lease** | It stops. | not machine-checked: the date is the one you gave |",
     ]);
   });
 

@@ -29,6 +29,18 @@ jobs:
           node-version: 24
       - name: Start clean
         run: |
+          # GitHub's issue list can trail a write by a moment. Ask until it says what is expected, for a while.
+          cat > "$RUNNER_TEMP/open-count" <<'SH'
+          #!/usr/bin/env bash
+          for _ in $(seq 1 15); do
+            n=$(gh issue list --label "$LABEL" --state open --json number --jq length)
+            [ "$n" = "$1" ] && exit 0
+            sleep 2
+          done
+          echo "expected $1 open issues labelled $LABEL, found $n" >&2
+          exit 1
+          SH
+          chmod +x "$RUNNER_TEMP/open-count"
           gh label create "$LABEL" --description "Opened by the Action's end-to-end test" --color ededed --force
           for n in $(gh issue list --label "$LABEL" --state open --json number --jq '.[].number'); do gh issue close "$n"; done
 
@@ -45,7 +57,7 @@ jobs:
         run: |
           test "${{ steps.first.outputs.action }}" = opened
           test "${{ steps.first.outputs.due }}" = 1
-          test "$(gh issue list --label "$LABEL" --state open --json number --jq length)" = 1
+          "$RUNNER_TEMP/open-count" 1
           gh issue view "${{ steps.first.outputs.issue }}" --json title,body --jq '.title, .body'
           gh issue view "${{ steps.first.outputs.issue }}" --json body --jq .body | grep -q 'Office lease'
 
@@ -72,7 +84,7 @@ jobs:
         run: |
           test "${{ steps.second.outputs.action }}" = updated
           test "${{ steps.second.outputs.issue }}" = "${{ steps.first.outputs.issue }}"
-          test "$(gh issue list --label "$LABEL" --state open --json number --jq length)" = 1
+          "$RUNNER_TEMP/open-count" 1
           gh issue view "${{ steps.second.outputs.issue }}" --json title --jq .title | grep -q '2 things need attention'
           # GitHub renders the body. No <b> element and no mention link came out of it.
           gh api "repos/$GITHUB_REPOSITORY/issues/${{ steps.second.outputs.issue }}" -H 'accept: application/vnd.github.html+json' --jq .body_html > body.html
@@ -89,7 +101,7 @@ jobs:
       - name: The issue closed
         run: |
           test "${{ steps.third.outputs.action }}" = closed
-          test "$(gh issue list --label "$LABEL" --state open --json number --jq length)" = 0
+          "$RUNNER_TEMP/open-count" 0
           test "$(gh issue view "${{ steps.third.outputs.issue }}" --json state --jq .state)" = CLOSED
 
       - id: fourth

@@ -13,3 +13,8 @@ updates:
     groups:
       dev:
         dependency-type: development
+    ignore:
+      # typescript-eslint sets the TypeScript versions it works with. A new
+      # TypeScript major waits for it; take that bump by hand.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
