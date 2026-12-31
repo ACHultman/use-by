@@ -61,7 +61,7 @@ jobs:
       - run: echo "USE_BY_DATA_DIR=$RUNNER_TEMP/pedant-data" >> "$GITHUB_ENV"
       # The reviewer is pinned to a release tag so its rules hold still.
       # Dependabot proposes the next one.
-      - uses: ACHultman/mcp-pedant@v0.2.0
+      - uses: ACHultman/mcp-pedant@v0.3.0
         with:
           target: node dist/index.js mcp
           fail-on: low
